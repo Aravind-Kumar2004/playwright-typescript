@@ -1,0 +1,64 @@
+@baseUrl = http://localhost:3000
+@customerToken = paste_customer_access_token_here
+@approvedDealerToken = paste_approved_dealer_access_token_here
+@adminToken = paste_admin_access_token_here
+@productId = paste_product_id_here
+@orderId = paste_order_id_here
+
+### Place a customer order (retail pricing; prices are calculated by the API)
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "productId": "{{productId}}", "quantity": 2 }
+  ],
+  "paymentMethod": "CASH_ON_DELIVERY"
+}
+
+### Place an approved dealer order (wholesale pricing)
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{approvedDealerToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "productId": "{{productId}}", "quantity": 5 }
+  ]
+}
+
+### Get the current user's orders
+GET {{baseUrl}}/api/orders/my-orders?page=1&limit=20
+Authorization: Bearer {{customerToken}}
+
+### Get order details (owner or admin)
+GET {{baseUrl}}/api/orders/{{orderId}}
+Authorization: Bearer {{customerToken}}
+
+### List and filter all orders (admin only)
+GET {{baseUrl}}/api/orders?search=AV-&status=PENDING&from=2026-11-01&to=2026-11-30&userId=&page=1&limit=20
+Authorization: Bearer {{adminToken}}
+
+### Advance order status (admin only; transitions are validated)
+PATCH {{baseUrl}}/api/orders/{{orderId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "CONFIRMED"
+}
+
+### Record cash collected for a COD order (admin only)
+PATCH {{baseUrl}}/api/orders/{{orderId}}/payment
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "PAID",
+  "transactionReference": "COD-RECEIPT-001"
+}
+
+### Cancel own eligible order (or admin may cancel)
+PATCH {{baseUrl}}/api/orders/{{orderId}}/cancel
+Authorization: Bearer {{customerToken}}

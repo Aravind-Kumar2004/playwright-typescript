@@ -1,0 +1,42 @@
+@baseUrl = http://localhost:3000
+@token = paste_access_token_here
+
+### Register a customer
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Sample Customer",
+  "email": "customer@example.test",
+  "phone": "9876543210",
+  "password": "{{testPassword}}",
+  "role": "CUSTOMER"
+}
+
+### Register a dealer
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Sample Dealer Owner",
+  "email": "dealer@example.test",
+  "phone": "9876543211",
+  "password": "{{testPassword}}",
+  "role": "DEALER",
+  "businessName": "Sample Battery Shop",
+  "businessAddress": "12 Market Road, Pondicherry",
+  "gstin": ""
+}
+
+### Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@example.test",
+  "password": "{{testPassword}}"
+}
+
+### Current authenticated user
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}

@@ -1,0 +1,60 @@
+@baseUrl = http://localhost:3000
+@adminToken = paste_admin_access_token_here
+@customerToken = paste_customer_access_token_here
+@approvedDealerToken = paste_approved_dealer_access_token_here
+@productId = paste_product_id_here
+@categoryId = paste_category_id_here
+
+### List products with pagination
+GET {{baseUrl}}/api/products?page=1&limit=12
+
+### Search product name, brand, or model number
+GET {{baseUrl}}/api/products?search=VoltMax
+
+### Filter by category
+GET {{baseUrl}}/api/products?categoryId={{categoryId}}
+
+### Get product details (public retail price)
+GET {{baseUrl}}/api/products/{{productId}}
+
+### Get product details as a customer (retail price)
+GET {{baseUrl}}/api/products/{{productId}}
+Authorization: Bearer {{customerToken}}
+
+### Get product details as an approved dealer (wholesale price)
+GET {{baseUrl}}/api/products/{{productId}}
+Authorization: Bearer {{approvedDealerToken}}
+
+### Create a product (admin only; inventory starts at zero)
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Sample 12V Car Battery",
+  "brand": "AutoVolt Sample",
+  "modelNumber": "AV-SAMPLE-60",
+  "description": "Sample battery product",
+  "voltage": 12,
+  "capacityAh": 60,
+  "retailPrice": 7500,
+  "wholesalePrice": 6800,
+  "categoryId": "{{categoryId}}"
+}
+
+### Update selected product fields (admin only)
+PUT {{baseUrl}}/api/products/{{productId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "retailPrice": 7700,
+  "wholesalePrice": 6900
+}
+
+### Deactivate product without removing order history (admin only)
+DELETE {{baseUrl}}/api/products/{{productId}}
+Authorization: Bearer {{adminToken}}
+
+### List categories that have active products
+GET {{baseUrl}}/api/categories

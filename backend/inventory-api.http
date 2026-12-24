@@ -1,0 +1,55 @@
+@baseUrl = http://localhost:3000
+@adminToken = paste_admin_access_token_here
+@productId = paste_product_id_here
+
+### List inventory with search and pagination (admin only)
+GET {{baseUrl}}/api/inventory?search=VoltMax&page=1&limit=20
+Authorization: Bearer {{adminToken}}
+
+### Get inventory for a product (admin only)
+GET {{baseUrl}}/api/inventory/{{productId}}
+Authorization: Bearer {{adminToken}}
+
+### Set available stock (admin only; creates a SET history transaction)
+PUT {{baseUrl}}/api/inventory/{{productId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "quantity": 25,
+  "reason": "Physical stock count"
+}
+
+### Add stock (admin only)
+PATCH {{baseUrl}}/api/inventory/{{productId}}/adjust
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "adjustmentType": "ADD",
+  "quantity": 10,
+  "reason": "New warehouse delivery"
+}
+
+### Remove stock (admin only)
+PATCH {{baseUrl}}/api/inventory/{{productId}}/adjust
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "adjustmentType": "REMOVE",
+  "quantity": 2,
+  "reason": "Damaged units"
+}
+
+### List low stock (default threshold is 10)
+GET {{baseUrl}}/api/inventory/low-stock
+Authorization: Bearer {{adminToken}}
+
+### List low stock with a custom threshold
+GET {{baseUrl}}/api/inventory/low-stock?threshold=15
+Authorization: Bearer {{adminToken}}
+
+### Get stock transaction history (admin only)
+GET {{baseUrl}}/api/inventory/{{productId}}/history
+Authorization: Bearer {{adminToken}}
