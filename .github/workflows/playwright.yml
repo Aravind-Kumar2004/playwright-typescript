@@ -1,27 +1,146 @@
 name: Playwright Tests
+
 on:
   push:
-    branches: [ main, master ]
+    branches: [main]
   pull_request:
-    branches: [ main, master ]
+    branches: [main]
+
 jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: autovolt_db
+          POSTGRES_USER: autovolt_dev
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U autovolt_dev -d autovolt_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      NODE_ENV: development
+      PORT: 3000
+      FRONTEND_ORIGIN: http://localhost:5173
+      POSTGRES_DB: autovolt_db
+      POSTGRES_USER: autovolt_dev
+      DATABASE_URL: postgresql://autovolt_dev@127.0.0.1:5433/autovolt_db?schema=public
+      JWT_EXPIRES_IN: 1h
+      VITE_API_BASE_URL: http://localhost:3000/api
+
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
-    - name: Install dependencies
-      run: npm ci
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
-    - name: Run Playwright tests
-      run: npx playwright test
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: playwright-report
-        path: playwright-report/
-        retention-days: 30
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Generate ephemeral admin credentials and JWT secret
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes, randomUUID } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+
+          const adminEmail = `autovolt-ci-admin-${randomUUID()}@autovolt.test`;
+          const adminPassword = randomBytes(24).toString('base64url');
+          const jwtSecret = randomBytes(48).toString('base64url');
+
+          for (const value of [adminPassword, jwtSecret]) {
+            process.stdout.write(`::add-mask::${value}\n`);
+          }
+
+          appendFileSync(process.env.GITHUB_ENV, [
+            `ADMIN_EMAIL=${adminEmail}`,
+            `ADMIN_PASSWORD=${adminPassword}`,
+            `JWT_SECRET=${jwtSecret}`,
+          ].join('\n') + '\n');
+          NODE
+
+      - name: Generate Prisma client
+        run: npm run db:generate
+        working-directory: backend
+
+      - name: Apply database migrations
+        run: npm run db:migrate
+        working-directory: backend
+
+      - name: Seed sample products and inventory
+        run: npm run db:seed
+        working-directory: backend
+
+      - name: Seed administrator account
+        run: npm run db:seed:admin
+        working-directory: backend
+
+      - name: Create active customer for authenticated tests
+        working-directory: backend
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes, randomUUID } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+          import bcrypt from 'bcrypt';
+          import { PrismaClient } from '@prisma/client';
+
+          const prisma = new PrismaClient();
+          const customerEmail = `autovolt-ci-customer-${randomUUID()}@autovolt.test`;
+          const customerPassword = randomBytes(24).toString('base64url');
+
+          try {
+            await prisma.user.create({
+              data: {
+                name: 'AutoVolt CI Customer',
+                email: customerEmail,
+                password: await bcrypt.hash(customerPassword, 12),
+                role: 'CUSTOMER',
+                status: 'ACTIVE',
+              },
+            });
+
+            process.stdout.write(`::add-mask::${customerPassword}\n`);
+            appendFileSync(process.env.GITHUB_ENV, [
+              `AUTOVOLT_CUSTOMER_EMAIL=${customerEmail}`,
+              `AUTOVOLT_CUSTOMER_PASSWORD=${customerPassword}`,
+            ].join('\n') + '\n');
+          } finally {
+            await prisma.$disconnect();
+          }
+          NODE
+
+      - name: Install Chromium and browser dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright end-to-end suite
+        run: npx playwright test
+
+      - name: Upload Playwright HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30
+          if-no-files-found: warn

@@ -8,6 +8,34 @@ The automation suite exercises important user journeys against the running appli
 
 This is a single repository with separate frontend and backend Node.js projects. PostgreSQL stores application data. Playwright Test starts the backend and frontend during a test run; PostgreSQL remains a separate prerequisite and must already be running.
 
+## Application Screenshots
+
+### AutoVolt Homepage
+
+![AutoVolt homepage showing the public landing page](screenshots/homepage.png)
+
+### Product Catalogue
+
+![AutoVolt product catalogue displaying available battery products](screenshots/product-catalogue.png)
+
+### Customer Login
+
+![AutoVolt customer login form](screenshots/customer-login.png)
+
+### Admin Dashboard
+
+![AutoVolt administrator dashboard](screenshots/admin-dashboard.png)
+
+### Inventory Management
+
+![AutoVolt admin inventory management page](screenshots/inventory-management.png)
+
+### Playwright Test Results
+
+The latest captured Playwright report shows all 27 tests passing.
+
+![Playwright HTML report showing 27 passed tests](screenshots/playwright-report.png)
+
 ## Application Features
 
 ### Customer
@@ -232,9 +260,16 @@ The suite uses Playwright Test with TypeScript and runs against the real local f
 
 ## GitHub Actions CI/CD
 
-The workflow at [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml) is configured to run on pushes and pull requests targeting `main` or `master`. It checks out the repository, installs Node.js LTS, runs root `npm ci`, installs Playwright browsers with system dependencies, runs `npx playwright test`, and uploads the HTML report artifact for up to 30 days when the job is not cancelled.
+The workflow at [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml) is configured to run on pushes and pull requests targeting `main`. Its job:
 
-**CI setup gap:** the current workflow installs only root dependencies. It does not install the backend or frontend dependencies, start PostgreSQL, prepare the database, or configure the application and test credential environment variables. Those steps need to be added to the workflow before it can reliably run this full-stack suite on a clean GitHub-hosted runner. No claim is made here that the current workflow has passed in CI.
+1. Checks out the repository, sets up Node.js LTS, and installs the root, backend, and frontend dependencies with `npm ci`.
+2. Starts a PostgreSQL 16 service for the job and waits for its health check before setup continues.
+3. Generates the Prisma client, applies database migrations, and seeds sample products, inventory, and the administrator account.
+4. Creates temporary administrator and active customer accounts for authenticated Playwright fixtures. Their credentials and the JWT secret are generated for the run and masked in workflow logs.
+5. Installs Chromium and its required system dependencies, then runs `npx playwright test`.
+6. Uploads the HTML Playwright report as an artifact, including after test failures. The artifact is retained for 30 days.
+
+The current workflow requires no GitHub repository secrets. Its PostgreSQL service and generated test credentials are scoped to the CI job. The workflow has not yet been executed on GitHub, so its CI result is unverified.
 
 ## Author and GitHub Repository
 
